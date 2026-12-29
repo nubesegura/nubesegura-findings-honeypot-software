@@ -1,2 +1,7 @@
 # nubesegura-findings-honeypot-software
-Test repository with known software findings on purpose. Nothing here is deployed or used.
+
+Test repository. It has old Python packages with known vulnerabilities **on purpose**, to see real findings in the findings tracker.
+
+- `requirements.txt` is only scanned. Nothing installs it, nothing is built and nothing is deployed. Do not copy it.
+- `.github/workflows/findings-report.yml` sends the result of `main` to the tracker, on each push and on Mondays.
+- To see a finding solved, put a fixed version of the package, with its hashes, and merge to `main`.
