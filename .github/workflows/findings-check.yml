@@ -1,0 +1,66 @@
+# The findings of this repository are on purpose: a red run is expected until they are accepted in the portal.
+# The strict jobs ask a wrong address: no exception counts, so their check stays red also after that.
+name: findings-check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/findings-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: nubesegura/nubesegura-findings-tracker@66e0ff25519f22abb1cd4dd1056f6c0a2e05112f # main
+        env:
+          FINDINGS_INGEST_URL: ${{ secrets.FINDINGS_INGEST_URL }}
+        with:
+          tool: gitleaks
+          mode: check
+      - uses: nubesegura/nubesegura-findings-tracker@66e0ff25519f22abb1cd4dd1056f6c0a2e05112f # main
+        if: ${{ !cancelled() }}
+        env:
+          FINDINGS_INGEST_URL: ${{ secrets.FINDINGS_INGEST_URL }}
+        with:
+          tool: pip-audit
+          mode: check
+
+  # Expected: exit 1 with the warning `no_answer`, and no finding accepted.
+  strict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nubesegura/nubesegura-findings-tracker@66e0ff25519f22abb1cd4dd1056f6c0a2e05112f # main
+        id: strict
+        env:
+          FINDINGS_INGEST_URL: https://portal.invalid/reports
+        with:
+          tool: pip-audit
+          mode: check
+      - name: State how the strict check ended
+        if: always()
+        env:
+          OUTCOME: ${{ steps.strict.outcome }}
+        run: |
+          echo "The strict check ended as: $OUTCOME. Its exit code is in the error line of that step."
+          if [[ $OUTCOME == success ]]; then
+            echo "::error::It passed with a wrong address: the check is not strict."
+            exit 1
+          fi
